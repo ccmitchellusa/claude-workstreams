@@ -125,6 +125,10 @@ Set these in `/config` (or under `pluginConfigs.workstreams.options` in settings
 | `ciCommand` | empty (bundled GitHub source) | your own CI snapshot command |
 | `ciRefreshSeconds` | 60 | CI refresh interval, at least 15 |
 
+## Tests
+
+The Python tools are covered by stdlib-only unit tests: `python3 -m unittest discover -s tests`.
+
 ## Security and privacy
 
 - **Everything stays local.** The tracker is a file on your machine. The CI pane only runs the command you configure, which by default reads from GitHub through your own `gh` sign-in.
