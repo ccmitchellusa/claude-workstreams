@@ -20,6 +20,9 @@ const rows = atom({ plugin: 'workstreams', key: 'rows' } as const, [], { shape: 
 const error = atom({ plugin: 'workstreams', key: 'error' } as const, '', { shape: 'error-1' })
 const selected = atom({ plugin: 'workstreams', key: 'selected' } as const, '', { shape: 'selected-1' })
 const showAll = atom({ plugin: 'workstreams', key: 'showAll' } as const, false, { shape: 'showAll-1' })
+// View: recent (active + finished in the last hours), active (nothing finished), all (full history).
+const viewMode = atom({ plugin: 'workstreams', key: 'viewMode' } as const, 'recent', { shape: 'viewMode-1' })
+const NEXT_VIEW: Record<string, string> = { recent: 'active', active: 'all', all: 'recent' }
 const ciEmpty: CiSnap = { generated: 0, main: '', prs: [], runs: [], errors: [] }
 const ci = atom({ plugin: 'workstreams', key: 'ci' } as const, ciEmpty, { shape: 'ci-1' })
 const ciSelected = atom({ plugin: 'workstreams', key: 'ciSelected' } as const, '', { shape: 'ciSelected-1' })
@@ -123,8 +126,8 @@ async function qSend($: any, acceptAll: boolean) {
 
 async function refresh($: any) {
   try {
-    const all = await read($, showAll)
-    const r = await ws($, all ? ['list', '--json', '--all'] : ['list', '--json', '--hours', String(opts.recentHours ?? 6)])
+    const mode = await read($, viewMode)
+    const r = await ws($, mode === 'all' ? ['list', '--json', '--all'] : ['list', '--json', '--hours', mode === 'active' ? '0' : String(opts.recentHours ?? 6)])
     if (r.exitCode !== 0) {
       await update($, error, () => (r.stderr || 'ws list failed').slice(0, 200))
       return
@@ -337,7 +340,8 @@ export const register: Register = (on, options) => {
     const list = await read($, rows)
     const err = await read($, error)
     const sel = await read($, selected)
-    const all = await read($, showAll)
+    const view = await read($, viewMode)
+    const all = view === 'all'
     const room = Math.max(1, (e.viewport?.rows ?? 24) - 6)
     const running = list.filter(w => w.status === 'running').length
     const waiting = list.filter(w => w.status === 'waiting' || w.status === 'blocked').length
@@ -345,13 +349,13 @@ export const register: Register = (on, options) => {
       <Box flexDirection="column">
         <Box flexDirection="row" gap={1}>
           <Text dimColor>{running} running · {waiting} waiting · {list.length} shown</Text>
-          <Button plain hotkey="a" key="toggle-all" onPress={() => { void update($, showAll, v => !v).then(() => refresh($)) }}>
-            {all ? 'recent only' : 'show all'}
+          <Button plain hotkey="a" key="toggle-all" onPress={() => { void update($, viewMode, v => NEXT_VIEW[v] ?? 'recent').then(() => refresh($)) }}>
+            {`view: ${view} (a: ${NEXT_VIEW[view] ?? 'recent'})`}
           </Button>
           <Button plain hotkey="r" key="refresh" onPress={() => { void refresh($) }}>refresh</Button>
         </Box>
         {err !== '' && <Text color="red">{err}</Text>}
-        {list.length === 0 && err === '' && <Text dimColor>No workstreams{all ? '' : ` in the last ${opts.recentHours ?? 6} hours`}.</Text>}
+        {list.length === 0 && err === '' && <Text dimColor>{view === 'active' ? 'Nothing active.' : `No workstreams${all ? '' : ` in the last ${opts.recentHours ?? 6} hours`}.`}</Text>}
         {(() => {
           const agents = list.filter(w => agentKinds.has(w.kind))
           const items = list.filter(w => !agentKinds.has(w.kind))

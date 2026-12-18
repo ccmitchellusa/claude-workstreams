@@ -6,6 +6,7 @@ Three live panes for [Claude Code](https://claude.com/claude-code), for when sev
   - Claude subagents are added automatically when they start. They update with mid-run progress (last tool call, call count) and finish with the first line of their report.
   - Expanding a row shows the git worktrees the agent has touched, each with its current branch.
   - Anything else can write to the tracker with one command: other local agents (Bob, Pi, Paver, your own scripts), PRs, releases, CI runs.
+  - Three views, cycled with `a`: **recent** (active items plus those finished in the last `recentHours` hours, the default), **active** (only queued, running, waiting and blocked items — nothing finished) and **all** (the full history).
   - Rows are grouped in two sections: **Agents** (running agents — Claude subagents, Bob, Pi, Hermes, Paver, Codex, Gemini; any `agentKinds` kind) and **Work items** (everything else: PRs, releases, CI runs). An agent's row shows `running <age since it started>` while it runs and `<age> ago` once finished; a work item's row shows `updated <age> ago`.
   - Each row shows the agent's name, colour-coded, plus status, kind, title and age.
   - When a delegate run finishes waiting for review, the session is told with one message listing everything ready.
@@ -45,7 +46,7 @@ Open a pane with `/workstreams`, `/ci` or `/questions`. Press **ctrl+x tab** (or
 | Key | Workstreams pane | CI & PRs pane | Open questions pane |
 |---|---|---|---|
 | Enter or click on a row | expand or collapse its details | expand or collapse its details | expand or collapse the question |
-| `a` | recent only, or all history | | accept all recommendations |
+| `a` | cycle the view: recent → active → all | | accept all recommendations |
 | `q` | | show or hide PRs with no CI yet | |
 | `s` | | | send the staged answers |
 | `r` | refresh now | refresh now | refresh now |
@@ -174,7 +175,7 @@ Set these in `/config` (or under `pluginConfigs.workstreams.options` in settings
 |---|---|---|
 | `trackerDb` | empty (`~/.local/share/workstreams/workstreams.db`) | SQLite file for the tracker |
 | `questionsDb` | empty (`~/.local/share/workstreams/questions.db`) | SQLite file for the open questions |
-| `recentHours` | 6 | how long finished items stay in the default view |
+| `recentHours` | 6 | how long finished items stay in the recent view |
 | `ciRepos` | empty (current folder's repository) | `OWNER/REPO` list for the GitHub source |
 | `ciCommand` | empty (bundled GitHub source) | your own CI snapshot command |
 | `ciRefreshSeconds` | 60 | CI refresh interval, at least 15 |

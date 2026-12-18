@@ -72,6 +72,7 @@ declare module 'claude-code' {
       error: Shaped<string>
       selected: Shaped<string>
       showAll: Shaped<boolean>
+      viewMode: Shaped<string>
       ci: Shaped<CiSnap>
       ciSelected: Shaped<string>
       ciAllPrs: Shaped<boolean>
