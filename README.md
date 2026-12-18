@@ -6,6 +6,7 @@ Three live panes for [Claude Code](https://claude.com/claude-code), for when sev
   - Claude subagents are added automatically when they start. They update with mid-run progress (last tool call, call count) and finish with the first line of their report.
   - Expanding a row shows the git worktrees the agent has touched, each with its current branch.
   - Anything else can write to the tracker with one command: other local agents (Bob, Pi, Paver, your own scripts), PRs, releases, CI runs.
+  - Rows are grouped in two sections: **Agents** (running agents — Claude subagents, Bob, Pi, Hermes, Paver, Codex, Gemini; any `agentKinds` kind) and **Work items** (everything else: PRs, releases, CI runs). An agent's row shows `running <age since it started>` while it runs and `<age> ago` once finished; a work item's row shows `updated <age> ago`.
   - Each row shows the agent's name, colour-coded, plus status, kind, title and age.
   - When a delegate run finishes waiting for review, the session is told with one message listing everything ready.
 - **CI & PRs** (`/ci`): open pull requests with their check state, plus recent CI runs.
@@ -179,6 +180,7 @@ Set these in `/config` (or under `pluginConfigs.workstreams.options` in settings
 | `ciRefreshSeconds` | 60 | CI refresh interval, at least 15 |
 | `reviewNotify` | `true` | tell the session when a delegate run finishes waiting for review |
 | `reviewAgents` | `Bob,Pi,Hermes,Paver` | comma-separated agent names whose runs waiting for review notify; empty matches no agents |
+| `agentKinds` | `subagent,bob,pi,hermes,paver,codex,gemini` | comma-separated workstream kinds shown in the Agents section; everything else is a work item |
 
 ## Tests
 

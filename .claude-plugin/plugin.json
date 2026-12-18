@@ -57,6 +57,12 @@
       "title": "Review agents",
       "description": "Comma-separated agent names whose runs waiting for review trigger a notification; empty matches no agents.",
       "default": "Bob,Pi,Hermes,Paver"
+    },
+    "agentKinds": {
+      "type": "string",
+      "title": "Agent kinds",
+      "description": "Comma-separated workstream kinds shown in the Agents section of the Workstreams pane; everything else is a work item.",
+      "default": "subagent,bob,pi,hermes,paver,codex,gemini"
     }
   }
 }

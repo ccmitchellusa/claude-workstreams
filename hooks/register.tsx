@@ -29,7 +29,7 @@ const questions = atom({ plugin: 'workstreams', key: 'questions' } as const, [],
 const qSelected = atom({ plugin: 'workstreams', key: 'qSelected' } as const, '', { shape: 'qSelected-1' })
 const qError = atom({ plugin: 'workstreams', key: 'qError' } as const, '', { shape: 'qError-1' })
 
-type Options = { trackerDb?: string; questionsDb?: string; recentHours?: number; ciCommand?: string; ciRepos?: string; ciRefreshSeconds?: number; reviewNotify?: boolean; reviewAgents?: string }
+type Options = { trackerDb?: string; questionsDb?: string; recentHours?: number; ciCommand?: string; ciRepos?: string; ciRefreshSeconds?: number; reviewNotify?: boolean; reviewAgents?: string; agentKinds?: string }
 let opts: Options = {}
 let env: Record<string, string> = {}
 
@@ -148,6 +148,10 @@ async function refresh($: any) {
 const DEFAULT_REVIEW_AGENTS = 'Bob,Pi,Hermes,Paver'
 let reviewOn = true
 let reviewAgents = new Set(DEFAULT_REVIEW_AGENTS.split(','))
+
+// Kinds that are running agents rather than work items; they get their own section in the pane.
+const DEFAULT_AGENT_KINDS = 'subagent,bob,pi,hermes,paver,codex,gemini'
+let agentKinds = new Set(DEFAULT_AGENT_KINDS.split(','))
 let reviewQueue: Workstream[] = []
 let reviewFirstAt = 0
 let wsPrev: Record<string, string> | null = null
@@ -247,6 +251,7 @@ export const register: Register = (on, options) => {
   opts = (options ?? {}) as Options
   reviewOn = opts.reviewNotify !== false
   reviewAgents = new Set((opts.reviewAgents ?? DEFAULT_REVIEW_AGENTS).split(',').map(s => s.trim()).filter(Boolean))
+  agentKinds = new Set((opts.agentKinds ?? DEFAULT_AGENT_KINDS).split(',').map(s => s.trim().toLowerCase()).filter(Boolean))
 
   on('session.start', async ($, e, next) => {
     const started = await next(e)
@@ -347,11 +352,14 @@ export const register: Register = (on, options) => {
         </Box>
         {err !== '' && <Text color="red">{err}</Text>}
         {list.length === 0 && err === '' && <Text dimColor>No workstreams{all ? '' : ` in the last ${opts.recentHours ?? 6} hours`}.</Text>}
-        {list.slice(0, room).map(w => (
+        {(() => {
+          const agents = list.filter(w => agentKinds.has(w.kind))
+          const items = list.filter(w => !agentKinds.has(w.kind))
+          const show = (w: Workstream) => (
           <Box flexDirection="column">
             <Button plain key={`ws:${w.id}`} onPress={() => { void update($, selected, cur => (cur === w.id ? '' : w.id)) }}>
               <Text bold={w.status === 'running'} dimColor={w.status === 'done' || w.status === 'cancelled'}>
-                {sel === w.id ? '▾' : '▸'} {mark(w.status)} <Text color={AGENT_COLORS[w.agent]}>{(w.agent || '?').padEnd(6)}</Text> {w.kind.padEnd(8)} {w.title.slice(0, 40)} · {age(w.updated)}
+                {sel === w.id ? '▾' : '▸'} {mark(w.status)} <Text color={AGENT_COLORS[w.agent]}>{(w.agent || '?').padEnd(6)}</Text> {w.kind.padEnd(8)} {w.title.slice(0, 40)} · {agentKinds.has(w.kind) ? (w.status === 'running' ? `running ${age(w.created)}` : `${age(w.updated)} ago`) : `updated ${age(w.updated)} ago`}
               </Text>
             </Button>
             {sel === w.id ? (
@@ -371,7 +379,15 @@ export const register: Register = (on, options) => {
               w.detail !== '' && w.status !== 'done' && <Text dimColor>{'     '}{w.detail.slice(0, 70)}</Text>
             )}
           </Box>
-        ))}
+          )
+          const nA = Math.min(agents.length, Math.max(3, Math.ceil(room * 0.5)))
+          return [
+            <Text bold>Agents ({agents.length})</Text>,
+            ...agents.slice(0, nA).map(show),
+            <Text bold>Work items ({items.length})</Text>,
+            ...items.slice(0, Math.max(2, room - nA - 2)).map(show),
+          ]
+        })()}
       </Box>
     )
   })
