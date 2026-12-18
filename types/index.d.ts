@@ -47,6 +47,24 @@ export type CiRun = {
 
 export type CiSnap = { generated: number; main: string; prs: CiPr[]; runs: CiRun[]; errors: string[] }
 
+export type QOption = { label: string; summary?: string; pros?: string[]; cons?: string[] }
+
+export type Question = {
+  id: string
+  title: string
+  context: string
+  options: QOption[]
+  recommended: string
+  links: string[]
+  workstream: string
+  status: string
+  choice: string
+  note: string
+  created: number
+  updated: number
+  sensitive: boolean
+}
+
 declare module 'claude-code' {
   interface PluginState {
     workstreams: {
@@ -58,6 +76,9 @@ declare module 'claude-code' {
       ciSelected: Shaped<string>
       ciAllPrs: Shaped<boolean>
       ciBusy: Shaped<boolean>
+      questions: Shaped<Question[]>
+      qSelected: Shaped<string>
+      qError: Shaped<string>
     }
   }
 }

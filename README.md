@@ -1,6 +1,6 @@
 # claude-workstreams
 
-Two live panes for [Claude Code](https://claude.com/claude-code), for when several agents and pipelines are working at once.
+Three live panes for [Claude Code](https://claude.com/claude-code), for when several agents and pipelines are working at once.
 
 - **Workstreams** (`/workstreams`): everything in flight, from a small local SQLite tracker.
   - Claude subagents are added automatically when they start. They update with mid-run progress (last tool call, call count) and finish with the first line of their report.
@@ -10,8 +10,9 @@ Two live panes for [Claude Code](https://claude.com/claude-code), for when sever
 - **CI & PRs** (`/ci`): open pull requests with their check state, plus recent CI runs.
   - Uses the GitHub CLI by default; any other CI system works through a small adapter command.
   - PRs are ordered by state: building, red, needs rebase, green.
+- **Open questions** (`/questions`): questions that agents need answered, each with options, pros and cons, and a recommendation. Pick answers by clicking, then send them all into the session at once.
 
-A status line under the prompt sums both up, for example `workstreams: 3 running · CI: 2 running · 1 red`.
+A status line under the prompt sums all three up, for example `workstreams: 3 running · CI: 2 running · 1 red · questions: 2 new`. Each open pane's tab also carries a badge when something needs you: `Workstreams ⛔N` (blocked or failed), `CI & PRs ✗N` (red PRs), `Open questions ❗N` (unseen questions).
 
 ## Install
 
@@ -37,16 +38,17 @@ In the desktop app, where `/plugin` does not run: click **+** next to the prompt
 
 ## Using the panes
 
-Open a pane with `/workstreams` or `/ci`. Press **ctrl+x tab** (or click) to move focus into a pane, then use the arrow keys and **Enter**.
+Open a pane with `/workstreams`, `/ci` or `/questions`. Press **ctrl+x tab** (or click) to move focus into a pane, then use the arrow keys and **Enter**.
 
-| Key | Workstreams pane | CI & PRs pane |
-|---|---|---|
-| Enter or click on a row | expand or collapse its details | expand or collapse its details |
-| `a` | recent only, or all history | |
-| `q` | | show or hide PRs with no CI yet |
-| `r` | refresh now | refresh now |
+| Key | Workstreams pane | CI & PRs pane | Open questions pane |
+|---|---|---|---|
+| Enter or click on a row | expand or collapse its details | expand or collapse its details | expand or collapse the question |
+| `a` | recent only, or all history | | accept all recommendations |
+| `q` | | show or hide PRs with no CI yet | |
+| `s` | | | send the staged answers |
+| `r` | refresh now | refresh now | refresh now |
 
-The Workstreams pane refreshes every 5 seconds. The CI pane refreshes every 60 seconds by default (`ciRefreshSeconds`).
+The Workstreams and Open questions panes refresh every 5 seconds. The CI pane refreshes every 60 seconds by default (`ciRefreshSeconds`).
 
 ## The tracker
 
@@ -86,6 +88,48 @@ pi -p "…" > run.log 2>&1 && st=done || st=failed
 kill $mon; python3 $WS done --id "$id" --status $st
 ```
 
+## Questions
+
+The Open questions pane shows questions that agents or scripts have put in `bin/qs.py`, a single-file SQLite store. Its default database is `~/.local/share/workstreams/questions.db`; set the `questionsDb` option or `$QS_DB` to use another.
+
+An agent (or you) adds questions from a JSON file holding one question or a list of them:
+
+```json
+[
+  {
+    "id": "db-choice",
+    "title": "Which database for the cache?",
+    "context": "The cache needs to survive restarts and be shared by two workers.",
+    "workstream": "release-1.4",
+    "options": [
+      { "label": "SQLite", "summary": "A local file.", "pros": ["no new service"], "cons": ["single host only"] },
+      { "label": "Redis", "summary": "A shared server.", "pros": ["shared across hosts"], "cons": ["one more service to run"] }
+    ],
+    "recommended": "SQLite",
+    "links": ["https://github.com/acme/app/issues/42"],
+    "sensitive": false
+  }
+]
+```
+
+```sh
+QS=~/.claude/plugins/…/workstreams/bin/qs.py   # or a copy anywhere on your PATH
+
+python3 $QS ask questions.json        # add or replace; ids are stable, so asking again resets the question
+python3 $QS list                      # or: list --json, list --all
+python3 $QS stage --id db-choice --choice SQLite [--note "text"]
+python3 $QS unstage --id db-choice
+python3 $QS sent --ids db-choice,other-id
+python3 $QS close --id db-choice [--answer "decided elsewhere"]
+```
+
+- **Fields:** `id` and `title` are required. `recommended` must be one of the option labels. `context`, `workstream`, `links` and the option `summary`, `pros` and `cons` are optional.
+- **Rows:** a red bold `!` marks a question you have not seen yet; it turns into a yellow `?` once the pane is focused or the question is expanded. A chosen answer shows as `● choice`.
+- **Expanded question:** each option is a button, with its summary, pros (green `+`) and cons (red `−`). The recommended option is highlighted with `★ recommended`. The input below the options takes "Other answer or a note…". Choosing an option or submitting the input only *stages* the answer; `clear my choice` undoes it.
+- **Sending:** `s` sends all staged answers into the session as one message from you, then marks them answered. `a` first stages the recommendation for every open question that has one, then sends. `r` refreshes now.
+- **Sensitive questions:** set `"sensitive": true` for anything security-sensitive or irreversible. These show a 🔒 and a red note, are skipped by `a` (accept all), and are labelled `[sensitive, chosen individually]` in the message, so each one needs its own choice.
+- **Never put secrets** in questions.
+
 ## CI sources
 
 The CI pane runs one command that prints one JSON snapshot.
@@ -120,6 +164,7 @@ Set these in `/config` (or under `pluginConfigs.workstreams.options` in settings
 | Option | Default | Meaning |
 |---|---|---|
 | `trackerDb` | empty (`~/.local/share/workstreams/workstreams.db`) | SQLite file for the tracker |
+| `questionsDb` | empty (`~/.local/share/workstreams/questions.db`) | SQLite file for the open questions |
 | `recentHours` | 6 | how long finished items stay in the default view |
 | `ciRepos` | empty (current folder's repository) | `OWNER/REPO` list for the GitHub source |
 | `ciCommand` | empty (bundled GitHub source) | your own CI snapshot command |
@@ -128,7 +173,7 @@ Set these in `/config` (or under `pluginConfigs.workstreams.options` in settings
 ## Security and privacy
 
 - **Everything stays local.** The tracker is a file on your machine. The CI pane only runs the command you configure, which by default reads from GitHub through your own `gh` sign-in.
-- **The panes never start, merge, cancel or change anything.** Both are read-only views.
+- **The Workstreams and CI & PRs panes never start, merge, cancel or change anything.** They are read-only views. The Open questions pane only writes to its own question file, and sends your chosen answers into the session when you press send.
 - **Subagent progress** records the tool name, a short hint of its first argument (secret-looking values masked) and the git checkouts touched. Nothing is sent anywhere.
 
 ## License

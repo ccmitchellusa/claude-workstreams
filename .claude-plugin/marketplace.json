@@ -9,5 +9,5 @@
       "source": "./"
     }
   ],
-  "description": "Live Workstreams and CI & PRs panes for Claude Code."
+  "description": "Live Workstreams, CI & PRs and Open questions panes for Claude Code."
 }

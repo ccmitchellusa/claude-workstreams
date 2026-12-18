@@ -1,7 +1,7 @@
 {
   "name": "workstreams",
   "version": "0.1.0",
-  "description": "Two live panes for Claude Code: in-flight workstreams (subagents with progress and worktrees, other local agents, PRs, releases) from a local SQLite tracker, and pull requests plus CI runs.",
+  "description": "Three live panes for Claude Code: in-flight workstreams (subagents with progress and worktrees, other local agents, PRs, releases) from a local SQLite tracker, pull requests plus CI runs, and open questions with options and recommendations.",
   "author": {
     "name": "ccmitchellusa",
     "url": "https://github.com/ccmitchellusa"
@@ -14,6 +14,12 @@
       "type": "string",
       "title": "Tracker database",
       "description": "SQLite file for the workstreams tracker; empty uses ~/.local/share/workstreams/workstreams.db (or $WS_DB).",
+      "default": ""
+    },
+    "questionsDb": {
+      "type": "string",
+      "title": "Questions database",
+      "description": "SQLite file for the open questions; empty uses ~/.local/share/workstreams/questions.db (or $QS_DB).",
       "default": ""
     },
     "recentHours": {
