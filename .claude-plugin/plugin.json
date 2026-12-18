@@ -45,6 +45,18 @@
       "title": "CI refresh seconds",
       "description": "How often the CI pane refreshes (at least 15).",
       "default": 60
+    },
+    "reviewNotify": {
+      "type": "boolean",
+      "title": "Review notifications",
+      "description": "Tell the session when a delegate run finishes waiting for review; one message listing everything ready.",
+      "default": true
+    },
+    "reviewAgents": {
+      "type": "string",
+      "title": "Review agents",
+      "description": "Comma-separated agent names whose runs waiting for review trigger a notification; empty matches no agents.",
+      "default": "Bob,Pi,Hermes,Paver"
     }
   }
 }

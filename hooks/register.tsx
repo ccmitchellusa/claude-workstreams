@@ -29,7 +29,7 @@ const questions = atom({ plugin: 'workstreams', key: 'questions' } as const, [],
 const qSelected = atom({ plugin: 'workstreams', key: 'qSelected' } as const, '', { shape: 'qSelected-1' })
 const qError = atom({ plugin: 'workstreams', key: 'qError' } as const, '', { shape: 'qError-1' })
 
-type Options = { trackerDb?: string; questionsDb?: string; recentHours?: number; ciCommand?: string; ciRepos?: string; ciRefreshSeconds?: number }
+type Options = { trackerDb?: string; questionsDb?: string; recentHours?: number; ciCommand?: string; ciRepos?: string; ciRefreshSeconds?: number; reviewNotify?: boolean; reviewAgents?: string }
 let opts: Options = {}
 let env: Record<string, string> = {}
 
@@ -135,10 +135,48 @@ async function refresh($: any) {
     const running = list.filter(w => w.status === 'running').length
     wsLine = running ? `workstreams: ${running} running` : ''
     showStatus($)
+    wsAlerts($, list)
     await badge($, PANE, 'Workstreams', '⛔', list.filter(w => w.status === 'blocked' || w.status === 'failed').length)
   } catch (err) {
     await update($, error, () => String(err).slice(0, 200))
   }
+}
+
+// Delegate runs that finish land in "waiting · needs review"; tell the session at once (one message per batch,
+// sent 10 s after the first so several finishing together arrive together). Transitions only: the first load
+// is a baseline, and a row that appears already waiting does not notify.
+const DEFAULT_REVIEW_AGENTS = 'Bob,Pi,Hermes,Paver'
+let reviewOn = true
+let reviewAgents = new Set(DEFAULT_REVIEW_AGENTS.split(','))
+let reviewQueue: Workstream[] = []
+let reviewFirstAt = 0
+let wsPrev: Record<string, string> | null = null
+
+function flushReviews($: any) {
+  if (!reviewQueue.length || Date.now() - reviewFirstAt < 10000) return
+  const items = reviewQueue
+  reviewQueue = []
+  reviewFirstAt = 0
+  const lines = items.map(w => `- ${w.agent}: ${w.title} [${w.id}]`)
+  void $.prompt.submit({ text: `Delegate run${items.length === 1 ? '' : 's'} finished and need${items.length === 1 ? 's' : ''} review (Workstreams):\n${lines.join('\n')}\nReview each result, then mark it done in the tracker or follow up as needed.` })
+    .catch(() => undefined)
+}
+
+function wsAlerts($: any, list: Workstream[]) {
+  const now: Record<string, string> = {}
+  for (const w of list) now[w.id] = w.status
+  if (wsPrev) {
+    for (const w of list) {
+      const before = wsPrev[w.id]
+      if (before === w.status) continue
+      if (reviewOn && reviewAgents.has(w.agent) && w.status === 'waiting' && w.detail.startsWith('needs review') && before !== undefined) {
+        if (!reviewQueue.length) reviewFirstAt = Date.now()
+        reviewQueue.push(w)
+      }
+    }
+  }
+  wsPrev = now
+  flushReviews($)
 }
 
 async function ciRefresh($: any) {
@@ -207,6 +245,8 @@ function short(p: string) {
 
 export const register: Register = (on, options) => {
   opts = (options ?? {}) as Options
+  reviewOn = opts.reviewNotify !== false
+  reviewAgents = new Set((opts.reviewAgents ?? DEFAULT_REVIEW_AGENTS).split(',').map(s => s.trim()).filter(Boolean))
 
   on('session.start', async ($, e, next) => {
     const started = await next(e)

@@ -7,6 +7,7 @@ Three live panes for [Claude Code](https://claude.com/claude-code), for when sev
   - Expanding a row shows the git worktrees the agent has touched, each with its current branch.
   - Anything else can write to the tracker with one command: other local agents (Bob, Pi, Paver, your own scripts), PRs, releases, CI runs.
   - Each row shows the agent's name, colour-coded, plus status, kind, title and age.
+  - When a delegate run finishes waiting for review, the session is told with one message listing everything ready.
 - **CI & PRs** (`/ci`): open pull requests with their check state, plus recent CI runs.
   - Uses the GitHub CLI by default; any other CI system works through a small adapter command.
   - PRs are ordered by state: building, red, needs rebase, green.
@@ -87,6 +88,13 @@ python3 $WS upsert --id "$id" --agent Pi --kind pi --status running --title "Fix
 pi -p "…" > run.log 2>&1 && st=done || st=failed
 kill $mon; python3 $WS done --id "$id" --status $st
 ```
+
+### Review notifications
+
+When a run by a delegate agent changes to `waiting` with a detail starting `needs review` — the convention for a finished run that someone should check — the plugin tells the session: it submits one message listing every run waiting for review, sent as the plugin (not as you) 10 seconds after the first one arrives, so several runs finishing together are announced together. The session can then review the results and mark the runs done in the tracker.
+
+- `reviewNotify` (default `true`) turns the notifications off entirely.
+- `reviewAgents` (default `Bob,Pi,Hermes,Paver`) is the comma-separated list of agent names to watch; runs by any other agent do not notify. Empty matches no agents.
 
 ## Questions
 
@@ -169,6 +177,8 @@ Set these in `/config` (or under `pluginConfigs.workstreams.options` in settings
 | `ciRepos` | empty (current folder's repository) | `OWNER/REPO` list for the GitHub source |
 | `ciCommand` | empty (bundled GitHub source) | your own CI snapshot command |
 | `ciRefreshSeconds` | 60 | CI refresh interval, at least 15 |
+| `reviewNotify` | `true` | tell the session when a delegate run finishes waiting for review |
+| `reviewAgents` | `Bob,Pi,Hermes,Paver` | comma-separated agent names whose runs waiting for review notify; empty matches no agents |
 
 ## Tests
 
