@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Workstreams pane: separate "Agents" and "Work items" sections.
+- View modes: recent, active (hides completed entries) and all; `a` cycles them.
+- Review notifications: when a delegate run reaches "needs review", the session is prompted to verify it.
+- Per-agent row colours, including gold for Hermes rows.
+
 ## [0.2.0] - 2026-12-17
 
 ### Added
