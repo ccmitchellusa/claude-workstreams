@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - View modes: recent, active (hides completed entries) and all; `a` cycles them.
 - Review notifications: when a delegate run reaches "needs review", the session is prompted to verify it.
 - Per-agent row colours, including gold for Hermes rows.
+- Schedules pane (`/schedules`): lists the session's scheduled jobs and the plugin's own refresh timers, and switches each on or off.
 
 ## [0.2.0] - 2026-12-17
 
