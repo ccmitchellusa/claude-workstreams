@@ -68,7 +68,7 @@ python3 $WS prune --days 14
 ```
 
 - **Statuses:** `queued`, `running`, `waiting`, `blocked` (active); `done`, `failed`, `cancelled` (finished).
-- **`--agent`** names who is doing the work. `Claude`, `Bob`, `Pi`, `Paver`, `Codex` and `Gemini` get a colour; any other name is drawn plain.
+- **`--agent`** names who is doing the work. `Claude`, `Bob`, `Pi`, `Paver`, `Hermes` (gold), `Codex` and `Gemini` get a colour; any other name is drawn plain.
 - **`--workspace`** takes any path inside a git checkout or worktree. It is stored as the checkout's top folder, and the pane shows that worktree's current branch.
 - **`--link`** adds a link: URLs are clickable, and anything else (such as a run folder) is shown as text.
 - **Never put secrets** in titles, details or links. Tool-call hints in subagent progress mask anything that looks like `token=…`, `api_key=…`, `password=…` or `bearer …`.

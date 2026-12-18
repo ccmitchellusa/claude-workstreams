@@ -184,7 +184,7 @@ function ciColor(s: string) {
 const PR_ORDER: Record<string, number> = { building: 0, red: 1, 'REBASE NEEDED': 2, green: 3, queued: 4 }
 
 // Known agents get a colour; any other name is drawn plain.
-const AGENT_COLORS: Record<string, string> = { Claude: 'magenta', Bob: 'blue', Pi: 'green', Paver: 'yellow', Codex: 'cyan', Gemini: 'cyan' }
+const AGENT_COLORS: Record<string, string> = { Claude: 'magenta', Bob: 'blue', Pi: 'green', Paver: 'yellow', Hermes: '#D4AF37', Codex: 'cyan', Gemini: 'cyan' }
 
 function when(t: number) {
   const d = new Date(t * 1000)
