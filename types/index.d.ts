@@ -65,6 +65,16 @@ export type Question = {
   sensitive: boolean
 }
 
+export type SchedJob = {
+  id: string
+  cron: string
+  humanSchedule: string
+  prompt: string
+  recurring: boolean
+  nextFireAt: number
+  enabled: boolean
+}
+
 declare module 'claude-code' {
   interface PluginState {
     workstreams: {
@@ -80,6 +90,9 @@ declare module 'claude-code' {
       questions: Shaped<Question[]>
       qSelected: Shaped<string>
       qError: Shaped<string>
+      sched: Shaped<SchedJob[]>
+      timers: Shaped<Record<string, boolean>>
+      schedErr: Shaped<string>
     }
   }
 }

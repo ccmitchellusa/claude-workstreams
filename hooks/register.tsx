@@ -1,9 +1,9 @@
 import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
 
-import type { CiPr, CiRun, CiSnap, Question, Workstream } from '../types'
+import type { CiPr, CiRun, CiSnap, Question, SchedJob, Workstream } from '../types'
 
-// Three panes beside the chat:
+// Four panes beside the chat:
 //   Workstreams (/workstreams): a SQLite tracker (bin/ws.py). Claude subagents are added automatically, with
 //     mid-run progress and the git worktrees they touch; anything else (other local agents, PRs, releases)
 //     writes to it with `ws.py upsert`.
@@ -11,9 +11,13 @@ import type { CiPr, CiRun, CiSnap, Question, Workstream } from '../types'
 //     (default: bin/ci_github.py through the GitHub CLI; any other CI through the ciCommand option).
 //   Open questions (/questions): questions with options, pros/cons and a recommendation, from a SQLite store
 //     (bin/qs.py). Answers are staged by clicking, then sent into the session as one message.
+//   Schedules (/schedules): this session's scheduled jobs (CronList / CronCreate / CronDelete through $.tool.call)
+//     and this plugin's own timers. Disabling a job deletes it after saving its definition in $.store;
+//     enabling recreates it (with a new id).
 const PANE = 'workstreams'
 const CI_PANE = 'ci'
 const Q_PANE = 'questions'
+const S_PANE = 'schedules'
 const REFRESH_MS = 5000
 
 const rows = atom({ plugin: 'workstreams', key: 'rows' } as const, [], { shape: 'rows-1' })
@@ -31,6 +35,10 @@ const ciBusy = atom({ plugin: 'workstreams', key: 'ciBusy' } as const, false, { 
 const questions = atom({ plugin: 'workstreams', key: 'questions' } as const, [], { shape: 'questions-1' })
 const qSelected = atom({ plugin: 'workstreams', key: 'qSelected' } as const, '', { shape: 'qSelected-1' })
 const qError = atom({ plugin: 'workstreams', key: 'qError' } as const, '', { shape: 'qError-1' })
+const sched = atom({ plugin: 'workstreams', key: 'sched' } as const, [] as SchedJob[], { shape: 'sched-1' })
+const timers = atom({ plugin: 'workstreams', key: 'timers' } as const, { refresh: true, ci: true, questions: true } as Record<string, boolean>, { shape: 'timers-1' })
+const schedErr = atom({ plugin: 'workstreams', key: 'schedErr' } as const, '', { shape: 'schedErr-1' })
+const TIMER_LABELS: Record<string, string> = { refresh: 'Workstreams refresh', ci: 'CI & PRs refresh', questions: 'Questions refresh' }
 
 type Options = { trackerDb?: string; questionsDb?: string; recentHours?: number; ciCommand?: string; ciRepos?: string; ciRefreshSeconds?: number; reviewNotify?: boolean; reviewAgents?: string; agentKinds?: string }
 let opts: Options = {}
@@ -212,6 +220,44 @@ async function ciRefresh($: any) {
   }
 }
 
+async function timerOn($: any, name: string) {
+  const t = await read($, timers)
+  return t[name] !== false
+}
+
+type StoredJob = { cron: string; prompt: string; recurring: boolean; humanSchedule: string }
+
+async function schedRefresh($: any) {
+  try {
+    const r = await $.tool.call({ tool: 'CronList' })
+    const live = ((r?.result?.jobs ?? []) as any[]).map(j => ({ id: j.id, cron: j.cron, humanSchedule: j.humanSchedule, prompt: j.prompt, recurring: j.recurring !== false, nextFireAt: j.nextFireAt ?? 0, enabled: true }))
+    const off = ((await $.store.get('disabledCrons')) ?? {}) as Record<string, StoredJob>
+    const disabled = Object.entries(off).map(([id, j]) => ({ id, cron: j.cron, humanSchedule: j.humanSchedule, prompt: j.prompt, recurring: j.recurring, nextFireAt: 0, enabled: false }))
+    await update($, sched, () => [...live, ...disabled])
+    await update($, schedErr, () => '')
+  } catch (err) {
+    await update($, schedErr, () => String(err).slice(0, 200))
+  }
+}
+
+async function schedToggle($: any, job: SchedJob) {
+  const off = ((await $.store.get('disabledCrons')) ?? {}) as Record<string, StoredJob>
+  try {
+    if (job.enabled) {
+      off[job.id] = { cron: job.cron, prompt: job.prompt, recurring: job.recurring, humanSchedule: job.humanSchedule }
+      await $.store.set('disabledCrons', off)
+      await $.tool.call({ tool: 'CronDelete', id: job.id })
+    } else {
+      await $.tool.call({ tool: 'CronCreate', cron: job.cron, prompt: job.prompt, recurring: job.recurring })
+      delete off[job.id]
+      await $.store.set('disabledCrons', off)
+    }
+  } catch (err) {
+    await update($, schedErr, () => String(err).slice(0, 200))
+  }
+  await schedRefresh($)
+}
+
 function mark(s: string) {
   return s === 'running' ? '▶' : s === 'done' ? '✓' : s === 'failed' ? '✗' : s === 'blocked' ? '⛔' : s === 'waiting' ? '…' : '·'
 }
@@ -262,11 +308,13 @@ export const register: Register = (on, options) => {
     await $.command.register({ name: 'ci', description: 'Show pull requests and CI runs in a pane' })
     await $.command.register({ name: 'questions', description: 'Open questions with options and recommendations; answer by clicking' })
     await refresh($)
-    $.clock.every(REFRESH_MS, () => refresh($))
+    $.clock.every(REFRESH_MS, () => { void timerOn($, 'refresh').then(enabled => { if (enabled) void refresh($) }) })
     void ciRefresh($)
-    $.clock.every(Math.max(15, opts.ciRefreshSeconds ?? 60) * 1000, () => ciRefresh($))
+    $.clock.every(Math.max(15, opts.ciRefreshSeconds ?? 60) * 1000, () => { void timerOn($, 'ci').then(enabled => { if (enabled) void ciRefresh($) }) })
     void qRefresh($)
-    $.clock.every(REFRESH_MS, () => qRefresh($))
+    $.clock.every(REFRESH_MS, () => { void timerOn($, 'questions').then(enabled => { if (enabled) void qRefresh($) }) })
+    await $.command.register({ name: 'schedules', description: 'Scheduled jobs and plugin timers; enable or disable each' })
+    $.clock.every(30000, () => { void schedRefresh($) })
     return started
   })
 
@@ -286,6 +334,45 @@ export const register: Register = (on, options) => {
     await $.ui.open({ id: Q_PANE, title: paneTitle(Q_PANE, 'Open questions') })
     await qRefresh($)
     return { text: 'Questions pane opened.' }
+  })
+
+  on('command.run', { command: 'schedules' }, async $ => {
+    await $.ui.open({ id: S_PANE, title: 'Schedules' })
+    await schedRefresh($)
+    return { text: 'Schedules pane opened.' }
+  })
+
+  on('ui.render', { component: 'Pane', requestId: S_PANE }, async ($, e) => {
+    const { Box, Text, Button } = $.ui.resolve(e)
+    const jobs = await read($, sched)
+    const t = await read($, timers)
+    const err = await read($, schedErr)
+    const at = (ms: number) => ms ? new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '-'
+    return (
+      <Box flexDirection="column">
+        <Box flexDirection="row" gap={1}>
+          <Text dimColor>{jobs.filter(j => j.enabled).length} scheduled jobs on · {Object.keys(TIMER_LABELS).filter(k => t[k] !== false).length} timers on</Text>
+          <Button plain hotkey="r" key="s-refresh" onPress={() => { void schedRefresh($) }}>refresh</Button>
+        </Box>
+        {err !== '' && <Text color="red">{err}</Text>}
+        <Text bold>Scheduled jobs (this session)</Text>
+        {jobs.length === 0 && <Text dimColor>none</Text>}
+        {jobs.map(j => (
+          <Box flexDirection="column">
+            <Button plain key={`job:${j.id}`} onPress={() => { void schedToggle($, j) }}>
+              <Text dimColor={!j.enabled}>{j.enabled ? '● on ' : '○ off'} {j.humanSchedule} · next {j.enabled ? at(j.nextFireAt) : '-'} · {j.prompt.replace(/\s+/g, ' ').slice(0, 60)}</Text>
+            </Button>
+          </Box>
+        ))}
+        <Text bold>Plugin timers</Text>
+        {Object.keys(TIMER_LABELS).map(k => (
+          <Button plain key={`timer:${k}`} onPress={() => { void update($, timers, cur => ({ ...cur, [k]: cur[k] === false })) }}>
+            <Text dimColor={t[k] === false}>{t[k] === false ? '○ off' : '● on '} {TIMER_LABELS[k]}</Text>
+          </Button>
+        ))}
+        <Text dimColor>Press a row to switch it. Disabling a job saves its definition; enabling recreates it (new id).</Text>
+      </Box>
+    )
   })
 
   // Claude subagents: recorded when they start and when they report back.

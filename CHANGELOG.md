@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Schedules pane (`/schedules`): lists the session's scheduled jobs and the plugin's own refresh timers, and switches each on or off.
+
 ## [0.2.0] - 2026-12-17
 
 ### Added

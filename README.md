@@ -1,6 +1,6 @@
 # claude-workstreams
 
-Three live panes for [Claude Code](https://claude.com/claude-code), for when several agents and pipelines are working at once.
+Four live panes for [Claude Code](https://claude.com/claude-code), for when several agents and pipelines are working at once.
 
 - **Workstreams** (`/workstreams`): everything in flight, from a small local SQLite tracker.
   - Claude subagents are added automatically when they start. They update with mid-run progress (last tool call, call count) and finish with the first line of their report.
@@ -14,8 +14,9 @@ Three live panes for [Claude Code](https://claude.com/claude-code), for when sev
   - Uses the GitHub CLI by default; any other CI system works through a small adapter command.
   - PRs are ordered by state: building, red, needs rebase, green.
 - **Open questions** (`/questions`): questions that agents need answered, each with options, pros and cons, and a recommendation. Pick answers by clicking, then send them all into the session at once.
+- **Schedules** (`/schedules`): this session's scheduled jobs and the plugin's own refresh timers, each switchable on or off.
 
-A status line under the prompt sums all three up, for example `workstreams: 3 running · CI: 2 running · 1 red · questions: 2 new`. Each open pane's tab also carries a badge when something needs you: `Workstreams ⛔N` (blocked or failed), `CI & PRs ✗N` (red PRs), `Open questions ❗N` (unseen questions).
+A status line under the prompt sums the first three up, for example `workstreams: 3 running · CI: 2 running · 1 red · questions: 2 new`. Each open pane's tab also carries a badge when something needs you: `Workstreams ⛔N` (blocked or failed), `CI & PRs ✗N` (red PRs), `Open questions ❗N` (unseen questions).
 
 ## Install
 
@@ -41,7 +42,7 @@ In the desktop app, where `/plugin` does not run: click **+** next to the prompt
 
 ## Using the panes
 
-Open a pane with `/workstreams`, `/ci` or `/questions`. Press **ctrl+x tab** (or click) to move focus into a pane, then use the arrow keys and **Enter**.
+Open a pane with `/workstreams`, `/ci`, `/questions` or `/schedules`. Press **ctrl+x tab** (or click) to move focus into a pane, then use the arrow keys and **Enter**.
 
 | Key | Workstreams pane | CI & PRs pane | Open questions pane |
 |---|---|---|---|
@@ -52,6 +53,15 @@ Open a pane with `/workstreams`, `/ci` or `/questions`. Press **ctrl+x tab** (or
 | `r` | refresh now | refresh now | refresh now |
 
 The Workstreams and Open questions panes refresh every 5 seconds. The CI pane refreshes every 60 seconds by default (`ciRefreshSeconds`).
+
+## Schedules
+
+The Schedules pane (`/schedules`) has two lists:
+
+- **Scheduled jobs (this session)**: the jobs the session has scheduled (read through the `CronList` tool), each with its human-readable schedule, next run time and the start of its prompt. Jobs are session-only: they exist only in the running session and are gone when it ends.
+- **Plugin timers**: this plugin's own refresh timers (Workstreams refresh, CI & PRs refresh, Questions refresh).
+
+Press a row to switch it. Turning a timer off stops that refresh until you turn it back on (a pane can still be refreshed by hand with `r`); this lasts for the session. Disabling a job saves its definition (schedule, prompt, recurring or one-shot) in the plugin's store and deletes the job; it stays listed as off. Enabling it creates the job again from the saved definition, with a new id. The pane refreshes every 30 seconds, or with `r`.
 
 ## The tracker
 
