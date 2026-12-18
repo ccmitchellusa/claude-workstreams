@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Coalesced automatic prompts: the plugin keeps at most one of its own prompts in flight; while one is pending, further notifications are held, de-duplicated and sent as one combined message when it is delivered, so busy sessions no longer stack up queued notices.
 - Workstreams pane: separate "Agents" and "Work items" sections.
 - View modes: recent, active (hides completed entries) and all; `a` cycles them.
 - Review notifications: when a delegate run reaches "needs review", the session is prompted to verify it.

@@ -163,6 +163,32 @@ let reviewAgents = new Set(DEFAULT_REVIEW_AGENTS.split(','))
 // Kinds that are running agents rather than work items; they get their own section in the pane.
 const DEFAULT_AGENT_KINDS = 'subagent,bob,pi,hermes,paver,codex,gemini'
 let agentKinds = new Set(DEFAULT_AGENT_KINDS.split(','))
+
+// Automatic prompts are delivered only when the session is idle, and a busy session (scheduled prompts, the
+// person's own messages) can leave several queued at once. Keep at most one in flight: anything raised while
+// one is pending is held, de-duplicated, and sent as one combined prompt when the pending one is delivered
+// (seen by this plugin's prompt.submit hook).
+let notifyInFlight = false
+let notifyHeld: string[] = []
+
+function notify($: any, text: string) {
+  if (notifyInFlight) {
+    if (!notifyHeld.includes(text)) notifyHeld.push(text)
+    return
+  }
+  notifyInFlight = true
+  void $.prompt.submit({ text }).catch(() => { notifyInFlight = false })
+}
+
+function notifyDelivered($: any) {
+  notifyInFlight = false
+  if (!notifyHeld.length) return
+  const held = notifyHeld
+  notifyHeld = []
+  const [first, ...rest] = held
+  notify($, rest.length ? `Several updates from Workstreams (handle each):\n\n${held.join('\n\n')}` : first ?? '')
+}
+
 let reviewQueue: Workstream[] = []
 let reviewFirstAt = 0
 let wsPrev: Record<string, string> | null = null
@@ -173,8 +199,7 @@ function flushReviews($: any) {
   reviewQueue = []
   reviewFirstAt = 0
   const lines = items.map(w => `- ${w.agent}: ${w.title} [${w.id}]`)
-  void $.prompt.submit({ text: `Delegate run${items.length === 1 ? '' : 's'} finished and need${items.length === 1 ? 's' : ''} review (Workstreams):\n${lines.join('\n')}\nReview each result, then mark it done in the tracker or follow up as needed.` })
-    .catch(() => undefined)
+  notify($, `Delegate run${items.length === 1 ? '' : 's'} finished and need${items.length === 1 ? 's' : ''} review (Workstreams):\n${lines.join('\n')}\nReview each result, then mark it done in the tracker or follow up as needed.`)
 }
 
 function wsAlerts($: any, list: Workstream[]) {
@@ -301,6 +326,13 @@ export const register: Register = (on, options) => {
   reviewOn = opts.reviewNotify !== false
   reviewAgents = new Set((opts.reviewAgents ?? DEFAULT_REVIEW_AGENTS).split(',').map(s => s.trim()).filter(Boolean))
   agentKinds = new Set((opts.agentKinds ?? DEFAULT_AGENT_KINDS).split(',').map(s => s.trim().toLowerCase()).filter(Boolean))
+
+  // This plugin's own automatic prompt being delivered: release the next held one (see notify).
+  on('prompt.submit', async ($, e, next) => {
+    const o = (e as any).origin
+    if (o?.kind === 'plugin' && o?.name === 'workstreams' && !(e as any).asUser) notifyDelivered($)
+    return next(e)
+  })
 
   on('session.start', async ($, e, next) => {
     const started = await next(e)

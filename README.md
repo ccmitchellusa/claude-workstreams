@@ -105,6 +105,8 @@ kill $mon; python3 $WS done --id "$id" --status $st
 
 When a run by a delegate agent changes to `waiting` with a detail starting `needs review` — the convention for a finished run that someone should check — the plugin tells the session: it submits one message listing every run waiting for review, sent as the plugin (not as you) 10 seconds after the first one arrives, so several runs finishing together are announced together. The session can then review the results and mark the runs done in the tracker.
 
+Plugin prompts are delivered only when the session is idle, so a busy session (scheduled prompts, your own messages) could otherwise leave several notifications queued at once, stacking up "needs review" notices. The plugin keeps at most one automatic prompt in flight: while one is pending, further notifications are held and de-duplicated, and sent as one combined message once the pending one is delivered (the plugin recognises its own prompts via the `prompt.submit` hook). Prompts you submit yourself are never held or combined.
+
 - `reviewNotify` (default `true`) turns the notifications off entirely.
 - `reviewAgents` (default `Bob,Pi,Hermes,Paver`) is the comma-separated list of agent names to watch; runs by any other agent do not notify. Empty matches no agents.
 
