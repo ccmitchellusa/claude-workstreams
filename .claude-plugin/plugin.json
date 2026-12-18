@@ -1,6 +1,6 @@
 {
   "name": "workstreams",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Three live panes for Claude Code: in-flight workstreams (subagents with progress and worktrees, other local agents, PRs, releases) from a local SQLite tracker, pull requests plus CI runs, and open questions with options and recommendations.",
   "author": {
     "name": "ccmitchellusa",
