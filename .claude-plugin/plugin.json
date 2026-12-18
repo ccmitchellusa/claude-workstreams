@@ -1,0 +1,44 @@
+{
+  "name": "workstreams",
+  "version": "0.1.0",
+  "description": "Two live panes for Claude Code: in-flight workstreams (subagents with progress and worktrees, other local agents, PRs, releases) from a local SQLite tracker, and pull requests plus CI runs.",
+  "author": {
+    "name": "ccmitchellusa",
+    "url": "https://github.com/ccmitchellusa"
+  },
+  "homepage": "https://github.com/ccmitchellusa/claude-workstreams",
+  "license": "MIT",
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "trackerDb": {
+      "type": "string",
+      "title": "Tracker database",
+      "description": "SQLite file for the workstreams tracker; empty uses ~/.local/share/workstreams/workstreams.db (or $WS_DB).",
+      "default": ""
+    },
+    "recentHours": {
+      "type": "number",
+      "title": "Recent hours",
+      "description": "How long finished workstreams stay in the default view.",
+      "default": 6
+    },
+    "ciRepos": {
+      "type": "string",
+      "title": "CI repositories",
+      "description": "Comma-separated OWNER/REPO list for the default GitHub source; empty uses the current folder's repository.",
+      "default": ""
+    },
+    "ciCommand": {
+      "type": "string",
+      "title": "CI command",
+      "description": "Shell command that prints one CI snapshot as JSON (see README); empty uses the bundled GitHub CLI source.",
+      "default": ""
+    },
+    "ciRefreshSeconds": {
+      "type": "number",
+      "title": "CI refresh seconds",
+      "description": "How often the CI pane refreshes (at least 15).",
+      "default": 60
+    }
+  }
+}

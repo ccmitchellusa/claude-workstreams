@@ -1,0 +1,13 @@
+{
+  "name": "claude-workstreams",
+  "owner": {
+    "name": "ccmitchellusa"
+  },
+  "plugins": [
+    {
+      "name": "workstreams",
+      "source": "./"
+    }
+  ],
+  "description": "Live Workstreams and CI & PRs panes for Claude Code."
+}
